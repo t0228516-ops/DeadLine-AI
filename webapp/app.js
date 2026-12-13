@@ -480,6 +480,22 @@
       : "Жылдам жеткізу";
     document.getElementById("hero-delivery-text").textContent = `${freeText} • ${c.delivery_time || "25–40 минут"}`;
 
+    const mapActions = [];
+    if (c.map_2gis_url) {
+      mapActions.push(`
+        <a class="contact-btn primary" href="${escapeHtml(c.map_2gis_url)}" target="_blank" rel="noopener">
+          <span>🗺️ 2GIS картасынан ашу</span><span>↗</span>
+        </a>
+      `);
+    }
+    if (c.map_google_url) {
+      mapActions.push(`
+        <a class="contact-btn yellow" href="${escapeHtml(c.map_google_url)}" target="_blank" rel="noopener">
+          <span>🌍 Google Maps арқылы ашу</span><span>↗</span>
+        </a>
+      `);
+    }
+
     document.getElementById("address-card").innerHTML = `
       <div class="info-hero">
         <div class="info-hero-icon">📍</div>
@@ -493,10 +509,14 @@
           <div class="detail-label">Мекенжай</div>
           <div class="detail-value">${escapeHtml(c.address || "")}</div>
         </div>
-        <div class="detail-item">
-          <div class="detail-label">Бағдар</div>
-          <div class="detail-value">${escapeHtml(c.landmark || "")}</div>
-        </div>
+        ${
+          c.landmark
+            ? `<div class="detail-item">
+                 <div class="detail-label">Бағдар</div>
+                 <div class="detail-value">${escapeHtml(c.landmark)}</div>
+               </div>`
+            : ""
+        }
         <div class="detail-item">
           <div class="detail-label">Жұмыс уақыты</div>
           <div class="detail-value">${escapeHtml(c.work_hours || "")}</div>
@@ -506,15 +526,38 @@
           <div class="detail-value">${escapeHtml(c.delivery_zone || "")} (${escapeHtml(c.delivery_time || "")})</div>
         </div>
       </div>
-      <div class="contact-actions">
-        <a class="contact-btn primary" href="${escapeHtml(c.map_2gis_url || "#")}" target="_blank" rel="noopener">
-          <span>🗺️ 2GIS картасынан ашу</span><span>↗</span>
-        </a>
-        <a class="contact-btn yellow" href="${escapeHtml(c.map_google_url || "#")}" target="_blank" rel="noopener">
-          <span>🌍 Google Maps арқылы ашу</span><span>↗</span>
-        </a>
-      </div>
+      ${mapActions.length ? `<div class="contact-actions">${mapActions.join("")}</div>` : ""}
     `;
+
+    const contactActions = [];
+    if (c.phone_raw || c.phone) {
+      contactActions.push(`
+        <a class="contact-btn primary" href="tel:${escapeHtml(c.phone_raw || c.phone)}">
+          <span>📞 Қоңырау шалу (${escapeHtml(c.phone || c.phone_raw)})</span><span>→</span>
+        </a>
+      `);
+    }
+    if (c.whatsapp) {
+      contactActions.push(`
+        <a class="contact-btn yellow" href="${escapeHtml(c.whatsapp)}" target="_blank" rel="noopener">
+          <span>💬 WhatsApp-қа жазу</span><span>↗</span>
+        </a>
+      `);
+    }
+    if (c.instagram) {
+      contactActions.push(`
+        <a class="contact-btn" href="${escapeHtml(c.instagram)}" target="_blank" rel="noopener">
+          <span>📸 Instagram парақшамыз</span><span>↗</span>
+        </a>
+      `);
+    }
+    if (c.telegram_support) {
+      contactActions.push(`
+        <a class="contact-btn" href="${escapeHtml(c.telegram_support)}" target="_blank" rel="noopener">
+          <span>✈️ Telegram қолдау (${escapeHtml(c.telegram_handle || "")})</span><span>↗</span>
+        </a>
+      `);
+    }
 
     document.getElementById("contact-card").innerHTML = `
       <div class="info-hero">
@@ -533,25 +576,16 @@
           <div class="detail-label">Жұмыс кестесі</div>
           <div class="detail-value">${escapeHtml(c.work_hours || "")}</div>
         </div>
-        <div class="detail-item">
-          <div class="detail-label">Instagram</div>
-          <div class="detail-value">${escapeHtml(c.instagram_handle || "")}</div>
-        </div>
+        ${
+          c.instagram_handle
+            ? `<div class="detail-item">
+                 <div class="detail-label">Instagram</div>
+                 <div class="detail-value">${escapeHtml(c.instagram_handle)}</div>
+               </div>`
+            : ""
+        }
       </div>
-      <div class="contact-actions">
-        <a class="contact-btn primary" href="tel:${escapeHtml(c.phone_raw || "")}">
-          <span>📞 Қоңырау шалу (${escapeHtml(c.phone || "")})</span><span>→</span>
-        </a>
-        <a class="contact-btn yellow" href="${escapeHtml(c.whatsapp || "#")}" target="_blank" rel="noopener">
-          <span>💬 WhatsApp-қа жазу</span><span>↗</span>
-        </a>
-        <a class="contact-btn" href="${escapeHtml(c.instagram || "#")}" target="_blank" rel="noopener">
-          <span>📸 Instagram парақшамыз</span><span>↗</span>
-        </a>
-        <a class="contact-btn" href="${escapeHtml(c.telegram_support || "#")}" target="_blank" rel="noopener">
-          <span>✈️ Telegram қолдау (${escapeHtml(c.telegram_handle || "")})</span><span>↗</span>
-        </a>
-      </div>
+      ${contactActions.length ? `<div class="contact-actions">${contactActions.join("")}</div>` : ""}
     `;
   }
 

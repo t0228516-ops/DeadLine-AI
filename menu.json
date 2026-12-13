@@ -11,15 +11,15 @@
     "delivery_fee": 700,
     "free_delivery_from": 5000,
     "min_order_amount": 1500,
-    "phone": "+7 (707) 555-14-45",
-    "phone_raw": "+77075551445",
-    "whatsapp": "https://wa.me/77075551445",
-    "instagram": "https://instagram.com/snackhub_aktau",
-    "instagram_handle": "@snackhub_aktau",
-    "telegram_support": "https://t.me/snackhub_aktau_support",
-    "telegram_handle": "@snackhub_aktau_support",
-    "map_2gis_url": "https://2gis.kz/aktau",
-    "map_google_url": "https://maps.google.com/?q=43.6532,51.1575"
+    "phone": "+7 (700) 272-36-29",
+    "phone_raw": "+77002723629",
+    "whatsapp": "https://wa.me/77002723629",
+    "instagram": "",
+    "instagram_handle": "",
+    "telegram_support": "",
+    "telegram_handle": "",
+    "map_2gis_url": "",
+    "map_google_url": ""
   },
   "categories": [
     {

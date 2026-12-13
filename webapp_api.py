@@ -37,7 +37,7 @@ async def security_headers_middleware(
 
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
-    if request.path.startswith("/api/") or request.path in ("/", "/index.html"):
+    if request.path.startswith("/api/") or request.path in ("/", "/index.html", "/app.js", "/styles.css"):
         response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate"
     return response
 
