@@ -47,7 +47,7 @@ async def run() -> None:
             token=config.bot_token,
             default=DefaultBotProperties(parse_mode=ParseMode.HTML),
         )
-        notifier = OrderNotifier(bot=bot, config=config)
+        notifier = OrderNotifier(bot=bot, config=config, db=db)
         dp = Dispatcher()
         dp.include_router(create_bot_router(config=config, db=db, notifier=notifier))
 
@@ -56,6 +56,7 @@ async def run() -> None:
         db=db,
         menu_repo=menu_repo,
         on_order_created=notifier.notify_new_order if notifier else None,
+        on_order_status_changed=notifier.notify_client_status_changed if notifier else None,
     )
 
     runner = web.AppRunner(web_app, access_log=None)
@@ -70,7 +71,11 @@ async def run() -> None:
     )
     logger.info("Mini App HTTPS мекенжайы (WEBAPP_URL): %s", config.webapp_url)
     logger.info("SQLite дерекқоры: %s", config.db_path)
-    logger.info("Әкімші ID тізімі: %s", ", ".join(map(str, config.admin_ids)))
+    logger.info(
+        "Әкімшілер: ID=[%s], username=[%s]",
+        ", ".join(map(str, config.admin_ids)),
+        ", ".join(f"@{u}" for u in config.admin_usernames),
+    )
 
     stop_event = asyncio.Event()
     loop = asyncio.get_running_loop()
@@ -91,12 +96,12 @@ async def run() -> None:
     try:
         if bot is None or dp is None:
             logger.warning(
-                "BOT_TOKEN орнатылмаған — Telegram бот өшірулі (ескі токен қолданылмайды). "
+                "BOT_TOKEN орнатылмаған — Telegram бот өшірулі. "
                 "Mini App сервері жұмыс істеп тұр; жаңа BOT_TOKEN қосқан соң бот қосылады."
             )
             await stop_event.wait()
         else:
-            await setup_bot_commands(bot, config)
+            await setup_bot_commands(bot, config, db)
             await bot.delete_webhook(drop_pending_updates=True)
             logger.info("Telegram бот long-polling режимінде іске қосылды...")
 

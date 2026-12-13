@@ -138,6 +138,7 @@ class WebAppApiTests(AioHTTPTestCase):
         self.config = Config(
             bot_token=TEST_BOT_TOKEN,
             admin_ids=(111222,),
+            admin_usernames=("qurmangazykyzyy",),
             webapp_url="https://example.trycloudflare.com",
             host="127.0.0.1",
             port=8080,
@@ -150,15 +151,21 @@ class WebAppApiTests(AioHTTPTestCase):
         await self.db.init()
         self.menu_repo = MenuRepository(self.config.menu_path)
         self.notified_orders = []
+        self.status_notifications = []
 
         async def fake_notify(order):
             self.notified_orders.append(order)
+
+        async def fake_status_notify(order):
+            self.status_notifications.append(order)
+            return True
 
         return create_web_app(
             config=self.config,
             db=self.db,
             menu_repo=self.menu_repo,
             on_order_created=fake_notify,
+            on_order_status_changed=fake_status_notify,
         )
 
     async def tearDownAsync(self) -> None:
@@ -243,6 +250,85 @@ class WebAppApiTests(AioHTTPTestCase):
         self.assertIsNotNone(updated)
         self.assertEqual(updated["status"], "preparing")
         self.assertEqual(updated["status_label"], "Дайындалуда")
+
+    async def test_dispatcher_panel_access_and_workflow(self) -> None:
+        client_init = make_valid_init_data(user_id=50001, username="regular_client")
+        dispatcher_init = make_valid_init_data(
+            user_id=900999,
+            username="Qurmangazykyzyy",
+            first_name="Диспетчер",
+        )
+
+        # 1. Клиент тапсырыс береді
+        resp = await self.client.post(
+            "/api/orders",
+            headers={"X-Telegram-Init-Data": client_init},
+            json={
+                "customer_name": "Марат",
+                "phone": "+7 700 272 36 29",
+                "address": "14-ш/а, 10-үй, 3-пәтер",
+                "items": [{"id": "club-chicken", "qty": 2}],
+            },
+        )
+        self.assertEqual(resp.status, 201)
+        order_id = (await resp.json())["order"]["id"]
+
+        # 2. Қарапайым клиент диспетчер панеліне кіре алмайды (403)
+        me_client = await self.client.get(
+            "/api/me",
+            headers={"X-Telegram-Init-Data": client_init},
+        )
+        self.assertFalse((await me_client.json())["is_admin"])
+
+        forbidden = await self.client.get(
+            "/api/admin/orders",
+            headers={"X-Telegram-Init-Data": client_init},
+        )
+        self.assertEqual(forbidden.status, 403)
+
+        # 3. @qurmangazykyzyy әкімші ретінде танылады және admin_chats-қа тіркеледі
+        me_disp = await self.client.get(
+            "/api/me",
+            headers={"X-Telegram-Init-Data": dispatcher_init},
+        )
+        self.assertEqual(me_disp.status, 200)
+        self.assertTrue((await me_disp.json())["is_admin"])
+
+        known_admins = await self.db.get_known_admin_chat_ids(
+            self.config.admin_ids,
+            self.config.admin_usernames,
+        )
+        self.assertEqual(known_admins, [111222, 900999])
+
+        # 4. Диспетчер тапсырыстарды көреді және "delivering" статусына ауыстырады
+        list_resp = await self.client.get(
+            "/api/admin/orders?status=active",
+            headers={"X-Telegram-Init-Data": dispatcher_init},
+        )
+        self.assertEqual(list_resp.status, 200)
+        list_data = await list_resp.json()
+        self.assertEqual(list_data["counts"]["new"], 1)
+        self.assertEqual(len(list_data["orders"]), 1)
+
+        upd_resp = await self.client.post(
+            f"/api/admin/orders/{order_id}/status",
+            headers={"X-Telegram-Init-Data": dispatcher_init},
+            json={
+                "status": "delivering",
+                "dispatcher_note": "Курьер жолға шықты, 15 минутта жетеді",
+            },
+        )
+        self.assertEqual(upd_resp.status, 200)
+        upd_data = await upd_resp.json()
+        self.assertEqual(upd_data["order"]["status"], "delivering")
+        self.assertEqual(
+            upd_data["order"]["dispatcher_note"],
+            "Курьер жолға шықты, 15 минутта жетеді",
+        )
+        self.assertTrue(upd_data["notified"])
+        self.assertEqual(len(self.status_notifications), 1)
+        self.assertEqual(upd_data["counts"]["delivering"], 1)
+        self.assertEqual(upd_data["counts"]["new"], 0)
 
 
 if __name__ == "__main__":

@@ -6,7 +6,7 @@
   <title>SnackHub Aktau — Сэндвич дәмханасы</title>
   <meta name="theme-color" content="#D61F26" />
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <link rel="stylesheet" href="/styles.css?v=2" />
+  <link rel="stylesheet" href="/styles.css?v=3" />
 </head>
 <body>
   <div class="app-shell">
@@ -20,6 +20,11 @@
         </div>
       </div>
       <div class="topbar-actions">
+        <button type="button" class="icon-pill icon-pill-admin hidden" id="btn-top-admin" aria-label="Диспетчер панелі">
+          <span>🎛️</span>
+          <span class="icon-pill-label">Диспетчер</span>
+          <span id="top-admin-badge" class="admin-new-badge hidden">0</span>
+        </button>
         <button type="button" class="icon-pill" id="btn-top-orders" aria-label="Менің тапсырыстарым">
           <span>📦</span>
           <span class="icon-pill-label">Тапсырыстарым</span>
@@ -236,6 +241,25 @@
 
         <div id="contact-card" class="info-card"></div>
       </section>
+
+      <!-- 7. ДИСПЕТЧЕР ПАНЕЛІ (ТЕК ӘКІМШІЛЕРГЕ) -->
+      <section id="section-admin" class="page-section" aria-label="Диспетчер панелі">
+        <div class="section-header row-between">
+          <div>
+            <h2>🎛️ Диспетчер панелі</h2>
+            <p class="live-indicator"><span class="live-dot"></span> Тікелей бақылау • 10 сек сайын жаңарады</p>
+          </div>
+          <button type="button" id="btn-refresh-admin" class="btn-outline-sm">🔄 Жаңарту</button>
+        </div>
+
+        <div id="admin-kpi-grid" class="kpi-grid"></div>
+
+        <div id="admin-filter-tabs" class="category-tabs" role="tablist" aria-label="Тапсырыс статустары"></div>
+
+        <div id="admin-orders-list" class="admin-orders-list">
+          <div class="loading-box">Тапсырыстар жүктелуде...</div>
+        </div>
+      </section>
     </main>
 
     <!-- Қалқымалы себет жолағы -->
@@ -280,6 +304,6 @@
   <!-- Хабарлама (Toast) -->
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script src="/app.js?v=2"></script>
+  <script src="/app.js?v=3"></script>
 </body>
 </html>

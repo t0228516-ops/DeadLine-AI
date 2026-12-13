@@ -46,17 +46,23 @@ def _parse_admin_ids(raw: str) -> tuple[int, ...]:
                 f"ADMIN_ID дұрыс сан болуы керек, табылғаны: {cleaned!r}"
             )
         ids.append(int(cleaned))
-    if not ids:
-        raise ValueError(
-            "ADMIN_ID (немесе ADMIN_CHAT_ID) бос болмауы керек."
-        )
     return tuple(dict.fromkeys(ids))
+
+
+def _parse_admin_usernames(raw: str) -> tuple[str, ...]:
+    names: list[str] = []
+    for part in raw.split(","):
+        cleaned = part.strip().lstrip("@").lower()
+        if cleaned:
+            names.append(cleaned)
+    return tuple(dict.fromkeys(names))
 
 
 @dataclass(frozen=True)
 class Config:
     bot_token: str
     admin_ids: tuple[int, ...]
+    admin_usernames: tuple[str, ...]
     webapp_url: str
     host: str
     port: int
@@ -65,9 +71,14 @@ class Config:
     webapp_dir: Path
     init_data_max_age: int
 
-    @property
-    def primary_admin_id(self) -> int:
-        return self.admin_ids[0]
+    def is_admin(self, user_id: int | None, username: str | None = None) -> bool:
+        if user_id is not None and user_id in self.admin_ids:
+            return True
+        if username:
+            cleaned = username.strip().lstrip("@").lower()
+            if cleaned and cleaned in self.admin_usernames:
+                return True
+        return False
 
 
 def load_config(env_path: Path | None = None) -> Config:
@@ -82,6 +93,12 @@ def load_config(env_path: Path | None = None) -> Config:
         or os.getenv("ADMIN_CHAT_ID", "").strip()
     )
     admin_ids = _parse_admin_ids(admin_raw)
+    admin_usernames = _parse_admin_usernames(os.getenv("ADMIN_USERNAMES", ""))
+
+    if not admin_ids and not admin_usernames:
+        raise ValueError(
+            "ADMIN_ID немесе ADMIN_USERNAMES ішінде кемінде бір әкімші көрсетілуі керек."
+        )
 
     railway_domain = os.getenv("RAILWAY_PUBLIC_DOMAIN", "").strip().rstrip("/")
     webapp_url = os.getenv("WEBAPP_URL", "").strip().rstrip("/")
@@ -127,6 +144,7 @@ def load_config(env_path: Path | None = None) -> Config:
     return Config(
         bot_token=bot_token,
         admin_ids=admin_ids,
+        admin_usernames=admin_usernames,
         webapp_url=webapp_url,
         host=host,
         port=port,

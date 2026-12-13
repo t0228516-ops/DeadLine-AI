@@ -5,7 +5,7 @@
 
   const STORAGE_CART_KEY = "snackhub_aktau_cart_v1";
   const STORAGE_PROFILE_KEY = "snackhub_aktau_profile_v1";
-  const VALID_SECTIONS = new Set(["menu", "prices", "cart", "orders", "address", "contact"]);
+  const VALID_SECTIONS = new Set(["menu", "prices", "cart", "orders", "address", "contact", "admin"]);
 
   const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
 
@@ -22,6 +22,14 @@
     ordersLoaded: false,
     submitting: false,
     toastTimer: null,
+    isAdmin: false,
+    adminFilter: "active",
+    adminOrders: [],
+    adminCounts: { new: 0, accepted: 0, preparing: 0, delivering: 0, completed: 0, cancelled: 0, active: 0, all: 0 },
+    adminToday: { date: "", total_orders: 0, completed_orders: 0, revenue: 0 },
+    adminLastNewCount: null,
+    adminRefreshTimer: null,
+    adminUpdatingId: null,
   };
 
   /* -------------------- Көмекші функциялар -------------------- */
@@ -155,7 +163,10 @@
   }
 
   function navigateTo(sectionName, options) {
-    const target = VALID_SECTIONS.has(sectionName) ? sectionName : "menu";
+    let target = VALID_SECTIONS.has(sectionName) ? sectionName : "menu";
+    if (target === "admin" && !state.isAdmin) {
+      target = "menu";
+    }
     state.activeSection = target;
 
     document.querySelectorAll(".page-section").forEach((el) => {
@@ -169,6 +180,13 @@
         (navTarget === "address" && target === "contact");
       btn.classList.toggle("active", isMatch);
     });
+
+    if (target === "admin") {
+      loadAdminOrders(false);
+      startAdminAutoRefresh();
+    } else {
+      stopAdminAutoRefresh();
+    }
 
     if (target === "cart") {
       document.getElementById("order-success").classList.add("hidden");
@@ -906,6 +924,317 @@
     if (saved.address) addressInput.value = saved.address;
   }
 
+  /* -------------------- Диспетчер панелі (Әкімші) -------------------- */
+
+  const ADMIN_FILTERS = [
+    { key: "active", label: "🔥 Белсенді" },
+    { key: "new", label: "🆕 Жаңа" },
+    { key: "accepted", label: "✅ Қабылданды" },
+    { key: "preparing", label: "👨‍🍳 Дайындалуда" },
+    { key: "delivering", label: "🛵 Жеткізілуде" },
+    { key: "completed", label: "🎉 Аяқталды" },
+    { key: "cancelled", label: "❌ Бас тартылды" },
+    { key: "all", label: "📋 Барлығы" },
+  ];
+
+  const NEXT_STAGE_MAP = {
+    new: { status: "accepted", label: "✅ Тапсырысты қабылдау", cls: "step-accepted" },
+    accepted: { status: "preparing", label: "👨‍🍳 Дайындауға жіберу", cls: "step-preparing" },
+    preparing: { status: "delivering", label: "🛵 Жеткізуге (доставкаға) жіберу", cls: "step-delivering" },
+    delivering: { status: "completed", label: "🎉 Аяқталды (Жеткізілді)", cls: "step-completed" },
+  };
+
+  const ADMIN_STATUS_BUTTONS = [
+    { code: "accepted", label: "✅ Қабылдау" },
+    { code: "preparing", label: "👨‍🍳 Дайындау" },
+    { code: "delivering", label: "🛵 Жеткізу" },
+    { code: "completed", label: "🎉 Аяқталды" },
+    { code: "cancelled", label: "❌ Бас тарту", danger: true },
+  ];
+
+  function updateAdminTopBadge() {
+    const badge = document.getElementById("top-admin-badge");
+    const newCount = Number(state.adminCounts.new || 0);
+    if (newCount > 0) {
+      badge.textContent = String(newCount);
+      badge.classList.remove("hidden");
+    } else {
+      badge.classList.add("hidden");
+    }
+  }
+
+  function startAdminAutoRefresh() {
+    stopAdminAutoRefresh();
+    state.adminRefreshTimer = setInterval(() => {
+      if (state.activeSection !== "admin" || !state.isAdmin) return;
+      const activeEl = document.activeElement;
+      if (activeEl && activeEl.classList && activeEl.classList.contains("dispatch-note-input")) {
+        return;
+      }
+      loadAdminOrders(true);
+    }, 10000);
+  }
+
+  function stopAdminAutoRefresh() {
+    if (state.adminRefreshTimer) {
+      clearInterval(state.adminRefreshTimer);
+      state.adminRefreshTimer = null;
+    }
+  }
+
+  function renderAdminDashboard() {
+    const c = state.adminCounts || {};
+    const t = state.adminToday || {};
+
+    document.getElementById("admin-kpi-grid").innerHTML = `
+      <div class="kpi-card ${c.new > 0 ? "kpi-alert" : ""}">
+        <div class="kpi-label">🆕 Жаңа тапсырыс</div>
+        <div class="kpi-value">${c.new || 0}</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">🔥 Белсенді кезек</div>
+        <div class="kpi-value">${c.active || 0}</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">🎉 Бүгін аяқталды</div>
+        <div class="kpi-value">${t.completed_orders || 0}</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">💰 Бүгінгі түсім</div>
+        <div class="kpi-value">${formatTenge(t.revenue || 0)}</div>
+      </div>
+    `;
+
+    document.getElementById("admin-filter-tabs").innerHTML = ADMIN_FILTERS.map(
+      (f) => `
+      <button type="button" class="category-pill ${state.adminFilter === f.key ? "active" : ""}" data-admin-filter="${f.key}">
+        <span>${f.label}</span>
+        <span>(${c[f.key] || 0})</span>
+      </button>
+    `
+    ).join("");
+
+    const listEl = document.getElementById("admin-orders-list");
+    if (!state.adminOrders.length) {
+      listEl.innerHTML = `
+        <div class="empty-state">
+          <div class="empty-icon">📭</div>
+          <h3>Бұл бөлімде тапсырыс жоқ</h3>
+          <p>Жаңа тапсырыстар түскенде осында автоматты түрде шығады.</p>
+        </div>
+      `;
+      return;
+    }
+
+    listEl.innerHTML = state.adminOrders
+      .map((order) => {
+        const phoneDigits = (order.phone || "").replace(/\D/g, "");
+        const waDigits =
+          phoneDigits.length === 11 && phoneDigits.startsWith("8")
+            ? "7" + phoneDigits.slice(1)
+            : phoneDigits;
+        const busy = state.adminUpdatingId === order.id;
+
+        const itemsHtml = order.items
+          .map(
+            (it) => `
+            <li>
+              <span>${escapeHtml(it.name)} × ${it.quantity}</span>
+              <strong>${formatTenge(it.line_total)}</strong>
+            </li>
+          `
+          )
+          .join("");
+
+        const nextStage = NEXT_STAGE_MAP[order.status];
+        const nextBtnHtml = nextStage
+          ? `<button type="button" class="dispatch-next-btn ${nextStage.cls}" data-dispatch-id="${order.id}" data-dispatch-status="${nextStage.status}" ${busy ? "disabled" : ""}>
+               ${busy ? "Жаңартылуда..." : nextStage.label}
+             </button>`
+          : "";
+
+        const statusBtnsHtml = ADMIN_STATUS_BUTTONS.map((btn) => {
+          const isCur = order.status === btn.code;
+          const cls = `dispatch-st-btn ${isCur ? "current" : ""} ${btn.danger ? "danger" : ""}`;
+          return `
+            <button type="button" class="${cls}" data-dispatch-id="${order.id}" data-dispatch-status="${btn.code}" ${busy ? "disabled" : ""}>
+              ${btn.label}
+            </button>
+          `;
+        }).join("");
+
+        const tgHandle = order.username ? ` (@${escapeHtml(order.username)})` : "";
+
+        return `
+          <article class="dispatch-card st-${escapeHtml(order.status)}">
+            <div class="dispatch-top">
+              <div>
+                <div class="dispatch-order-id">#${escapeHtml(order.order_number)}</div>
+                <div class="dispatch-time">🕒 ${escapeHtml(order.created_at)}</div>
+              </div>
+              <span class="status-badge status-${escapeHtml(order.status)}">
+                ${escapeHtml(order.status_emoji)} ${escapeHtml(order.status_label)}
+              </span>
+            </div>
+
+            <div class="dispatch-customer-box">
+              <div><strong>👤 ${escapeHtml(order.customer_name)}</strong>${tgHandle}</div>
+              <div>📍 ${escapeHtml(order.address)}</div>
+              <div class="dispatch-contact-row">
+                <a class="dispatch-call-chip" href="tel:+${escapeHtml(waDigits)}">📞 ${escapeHtml(order.phone)}</a>
+                ${waDigits ? `<a class="dispatch-call-chip wa" href="https://wa.me/${escapeHtml(waDigits)}" target="_blank" rel="noopener">💬 WhatsApp</a>` : ""}
+              </div>
+              ${order.comment ? `<div class="dispatch-comment">💬 Клиент: ${escapeHtml(order.comment)}</div>` : ""}
+            </div>
+
+            <ul class="order-items-list">
+              ${itemsHtml}
+              <li>
+                <span>🛵 Жеткізу</span>
+                <strong>${order.delivery_fee === 0 ? "Тегін" : formatTenge(order.delivery_fee)}</strong>
+              </li>
+              <li>
+                <strong>💰 Жалпы сома</strong>
+                <strong style="color:var(--red)">${formatTenge(order.total_amount)}</strong>
+              </li>
+            </ul>
+
+            <div class="dispatch-note-row">
+              <input
+                type="text"
+                class="dispatch-note-input"
+                id="note-input-${order.id}"
+                maxlength="200"
+                value="${escapeHtml(order.dispatcher_note || "")}"
+                placeholder="Диспетчер/курьер ескертпесі (мыс: 20 мин ішінде жетеді)..."
+              />
+            </div>
+
+            ${nextBtnHtml}
+
+            <div class="dispatch-status-grid">
+              ${statusBtnsHtml}
+            </div>
+          </article>
+        `;
+      })
+      .join("");
+  }
+
+  async function loadAdminOrders(silent) {
+    const initData = getInitData();
+    if (!initData || !state.isAdmin) return;
+
+    const listEl = document.getElementById("admin-orders-list");
+    if (!silent) {
+      listEl.innerHTML = `<div class="loading-box">Тапсырыстар жүктелуде...</div>`;
+    }
+
+    try {
+      const resp = await fetch(
+        `/api/admin/orders?status=${encodeURIComponent(state.adminFilter)}&limit=50`,
+        { headers: { "X-Telegram-Init-Data": initData } }
+      );
+      const data = await resp.json();
+      if (!resp.ok || !data.ok) {
+        throw new Error(data.error || "Диспетчер деректерін жүктеу сәтсіз аяқталды.");
+      }
+
+      const prevNew = state.adminLastNewCount;
+      const currNew = Number((data.counts && data.counts.new) || 0);
+      if (silent && prevNew !== null && currNew > prevNew) {
+        haptic("warning");
+        showToast(`🆕 Жаңа тапсырыс түсті! (${currNew})`);
+      }
+      state.adminLastNewCount = currNew;
+
+      state.adminOrders = data.orders || [];
+      state.adminCounts = data.counts || state.adminCounts;
+      state.adminToday = data.today || state.adminToday;
+      updateAdminTopBadge();
+      if (state.activeSection === "admin") {
+        renderAdminDashboard();
+      }
+    } catch (err) {
+      if (!silent && state.activeSection === "admin") {
+        listEl.innerHTML = `
+          <div class="empty-state">
+            <div class="empty-icon">⚠️</div>
+            <h3>Қате орын алды</h3>
+            <p>${escapeHtml(err.message || "Сервермен байланыс үзілді.")}</p>
+          </div>
+        `;
+      }
+    }
+  }
+
+  async function updateAdminOrderStatus(orderId, newStatus) {
+    const initData = getInitData();
+    if (!initData || !state.isAdmin || state.adminUpdatingId) return;
+
+    if (newStatus === "cancelled") {
+      const ok = window.confirm("Бұл тапсырыстан бас тартуды растайсыз ба? Клиентке хабарлама жіберіледі.");
+      if (!ok) return;
+    }
+
+    const noteInput = document.getElementById(`note-input-${orderId}`);
+    const dispatcherNote = noteInput ? noteInput.value.trim() : "";
+
+    state.adminUpdatingId = orderId;
+    renderAdminDashboard();
+
+    try {
+      const resp = await fetch(`/api/admin/orders/${orderId}/status`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Telegram-Init-Data": initData,
+        },
+        body: JSON.stringify({
+          status: newStatus,
+          dispatcher_note: dispatcherNote,
+        }),
+      });
+      const data = await resp.json();
+      if (!resp.ok || !data.ok) {
+        throw new Error(data.error || "Статусты өзгерту сәтсіз аяқталды.");
+      }
+
+      state.adminCounts = data.counts || state.adminCounts;
+      state.adminToday = data.today || state.adminToday;
+      updateAdminTopBadge();
+      haptic("success");
+      showToast(
+        `#${data.order.order_number} → ${data.order.status_emoji} ${data.order.status_label}${data.notified ? " • Клиентке хабарланды" : ""}`
+      );
+      await loadAdminOrders(true);
+    } catch (err) {
+      haptic("error");
+      showToast(err.message || "Қате орын алды");
+    } finally {
+      state.adminUpdatingId = null;
+      if (state.activeSection === "admin") {
+        renderAdminDashboard();
+      }
+    }
+  }
+
+  async function checkMeAndRole() {
+    const initData = getInitData();
+    if (!initData) return;
+    try {
+      const resp = await fetch("/api/me", {
+        headers: { "X-Telegram-Init-Data": initData },
+      });
+      const data = await resp.json();
+      if (resp.ok && data.ok && data.is_admin) {
+        state.isAdmin = true;
+        document.getElementById("btn-top-admin").classList.remove("hidden");
+        loadAdminOrders(true);
+      }
+    } catch (_) {}
+  }
+
   /* -------------------- Оқиғаларды байлау -------------------- */
 
   function bindEvents() {
@@ -916,9 +1245,19 @@
       });
     });
 
+    document.getElementById("btn-top-admin").addEventListener("click", () => {
+      haptic("light");
+      navigateTo("admin");
+    });
+
     document.getElementById("btn-top-orders").addEventListener("click", () => {
       haptic("light");
       navigateTo("orders");
+    });
+
+    document.getElementById("btn-refresh-admin").addEventListener("click", () => {
+      haptic("light");
+      loadAdminOrders(false);
     });
 
     document.getElementById("btn-floating-cart").addEventListener("click", () => {
@@ -1025,6 +1364,24 @@
         return;
       }
 
+      const adminFilterBtn = event.target.closest("[data-admin-filter]");
+      if (adminFilterBtn) {
+        state.adminFilter = adminFilterBtn.getAttribute("data-admin-filter");
+        haptic("light");
+        loadAdminOrders(false);
+        return;
+      }
+
+      const dispatchBtn = event.target.closest("[data-dispatch-id]");
+      if (dispatchBtn) {
+        const oid = Number(dispatchBtn.getAttribute("data-dispatch-id"));
+        const st = dispatchBtn.getAttribute("data-dispatch-status");
+        if (oid && st) {
+          updateAdminOrderStatus(oid, st);
+        }
+        return;
+      }
+
       if (event.target.id === "btn-retry-orders") {
         loadMyOrders();
       }
@@ -1083,6 +1440,7 @@
       renderMenu();
       renderPrices();
       updateCartIndicators();
+      await checkMeAndRole();
       navigateTo(initialSection, { scrollTop: false });
     } catch (err) {
       document.getElementById("menu-grid").innerHTML = `

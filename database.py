@@ -11,11 +11,13 @@ from typing import Any, Iterator
 
 KZ_TZ = timezone(timedelta(hours=5))
 
+ACTIVE_STATUSES: tuple[str, ...] = ("new", "accepted", "preparing", "delivering")
+
 ORDER_STATUSES: dict[str, dict[str, str]] = {
     "new": {
         "label": "Жаңа",
         "emoji": "🆕",
-        "client_message": "Тапсырысыңыз қабылдауға жіберілді. Жақында әкімші растайды!",
+        "client_message": "Тапсырысыңыз қабылдауға жіберілді. Жақында диспетчер растайды!",
     },
     "accepted": {
         "label": "Қабылданды",
@@ -55,6 +57,10 @@ ADMIN_ACTION_STATUSES: tuple[tuple[str, str], ...] = (
 
 def now_kz_iso() -> str:
     return datetime.now(KZ_TZ).strftime("%Y-%m-%d %H:%M:%S")
+
+
+def today_kz_prefix() -> str:
+    return datetime.now(KZ_TZ).strftime("%Y-%m-%d")
 
 
 def status_display(status: str) -> str:
@@ -100,6 +106,7 @@ class Database:
                     phone TEXT NOT NULL,
                     address TEXT NOT NULL,
                     comment TEXT NOT NULL DEFAULT '',
+                    dispatcher_note TEXT NOT NULL DEFAULT '',
                     subtotal INTEGER NOT NULL,
                     delivery_fee INTEGER NOT NULL DEFAULT 0,
                     total_amount INTEGER NOT NULL,
@@ -119,6 +126,13 @@ class Database:
                     FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE
                 );
 
+                CREATE TABLE IF NOT EXISTS admin_chats (
+                    user_id INTEGER PRIMARY KEY,
+                    username TEXT NOT NULL DEFAULT '',
+                    full_name TEXT NOT NULL DEFAULT '',
+                    updated_at TEXT NOT NULL
+                );
+
                 CREATE INDEX IF NOT EXISTS idx_orders_user_id_created
                     ON orders(user_id, id DESC);
                 CREATE INDEX IF NOT EXISTS idx_orders_status
@@ -127,6 +141,80 @@ class Database:
                     ON order_items(order_id);
                 """
             )
+
+            # Бар дерекқорды жаңарту (миграция: dispatcher_note бағаны жоқ болса қосу)
+            cols = {
+                row["name"]
+                for row in conn.execute("PRAGMA table_info(orders)").fetchall()
+            }
+            if "dispatcher_note" not in cols:
+                conn.execute(
+                    "ALTER TABLE orders ADD COLUMN dispatcher_note TEXT NOT NULL DEFAULT '';"
+                )
+
+    async def register_admin_chat(
+        self,
+        user_id: int,
+        username: str = "",
+        full_name: str = "",
+    ) -> None:
+        """Әкімшінің Telegram chat_id-ін сақтайды (username бойынша танылған әкімшілерге де хабарлама жіберу үшін)."""
+        async with self._lock:
+            await asyncio.to_thread(
+                self._register_admin_chat_sync,
+                user_id,
+                username.strip().lstrip("@").lower(),
+                full_name.strip()[:120],
+            )
+
+    def _register_admin_chat_sync(
+        self,
+        user_id: int,
+        username: str,
+        full_name: str,
+    ) -> None:
+        ts = now_kz_iso()
+        with self._connect() as conn:
+            conn.execute(
+                """
+                INSERT INTO admin_chats (user_id, username, full_name, updated_at)
+                VALUES (?, ?, ?, ?)
+                ON CONFLICT(user_id) DO UPDATE SET
+                    username = excluded.username,
+                    full_name = excluded.full_name,
+                    updated_at = excluded.updated_at
+                """,
+                (user_id, username, full_name, ts),
+            )
+
+    async def get_known_admin_chat_ids(
+        self,
+        admin_ids: tuple[int, ...],
+        admin_usernames: tuple[str, ...],
+    ) -> list[int]:
+        async with self._lock:
+            return await asyncio.to_thread(
+                self._get_known_admin_chat_ids_sync,
+                admin_ids,
+                admin_usernames,
+            )
+
+    def _get_known_admin_chat_ids_sync(
+        self,
+        admin_ids: tuple[int, ...],
+        admin_usernames: tuple[str, ...],
+    ) -> list[int]:
+        result = set(admin_ids)
+        if admin_usernames:
+            placeholders = ",".join("?" for _ in admin_usernames)
+            with self._connect() as conn:
+                rows = conn.execute(
+                    f"SELECT user_id FROM admin_chats WHERE lower(username) IN ({placeholders})",
+                    list(admin_usernames),
+                ).fetchall()
+                for row in rows:
+                    result.add(int(row["user_id"]))
+        return sorted(result)
 
     def _hydrate_orders(
         self,
@@ -175,6 +263,7 @@ class Database:
                     "phone": str(row["phone"]),
                     "address": str(row["address"]),
                     "comment": str(row["comment"]),
+                    "dispatcher_note": str(row["dispatcher_note"] or ""),
                     "subtotal": int(row["subtotal"]),
                     "delivery_fee": int(row["delivery_fee"]),
                     "total_amount": int(row["total_amount"]),
@@ -236,9 +325,10 @@ class Database:
                 """
                 INSERT INTO orders (
                     user_id, username, customer_name, phone, address, comment,
-                    subtotal, delivery_fee, total_amount, status, created_at, updated_at
+                    dispatcher_note, subtotal, delivery_fee, total_amount,
+                    status, created_at, updated_at
                 )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'new', ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, '', ?, ?, ?, 'new', ?, ?)
                 """,
                 (
                     user_id,
@@ -304,18 +394,43 @@ class Database:
         self,
         limit: int = 10,
         active_only: bool = False,
+        status_filter: str | None = None,
     ) -> list[dict[str, Any]]:
         async with self._lock:
-            return await asyncio.to_thread(self._get_recent_orders_sync, limit, active_only)
+            return await asyncio.to_thread(
+                self._get_recent_orders_sync,
+                limit,
+                active_only,
+                status_filter,
+            )
 
-    def _get_recent_orders_sync(self, limit: int, active_only: bool) -> list[dict[str, Any]]:
+    def _get_recent_orders_sync(
+        self,
+        limit: int,
+        active_only: bool,
+        status_filter: str | None,
+    ) -> list[dict[str, Any]]:
         with self._connect() as conn:
-            if active_only:
+            if status_filter and status_filter in ORDER_STATUSES:
+                rows = conn.execute(
+                    "SELECT * FROM orders WHERE status = ? ORDER BY id DESC LIMIT ?",
+                    (status_filter, limit),
+                ).fetchall()
+            elif active_only or status_filter == "active":
                 rows = conn.execute(
                     """
                     SELECT * FROM orders
                     WHERE status IN ('new', 'accepted', 'preparing', 'delivering')
-                    ORDER BY id DESC LIMIT ?
+                    ORDER BY
+                        CASE status
+                            WHEN 'new' THEN 1
+                            WHEN 'accepted' THEN 2
+                            WHEN 'preparing' THEN 3
+                            WHEN 'delivering' THEN 4
+                            ELSE 5
+                        END ASC,
+                        id DESC
+                    LIMIT ?
                     """,
                     (limit,),
                 ).fetchall()
@@ -326,35 +441,94 @@ class Database:
                 ).fetchall()
             return self._hydrate_orders(conn, rows)
 
+    async def get_dispatcher_summary(self) -> dict[str, Any]:
+        """Диспетчер панелі үшін статустар саны мен бүгінгі статистиканы қайтарады."""
+        async with self._lock:
+            return await asyncio.to_thread(self._get_dispatcher_summary_sync)
+
+    def _get_dispatcher_summary_sync(self) -> dict[str, Any]:
+        today_prefix = f"{today_kz_prefix()}%"
+        counts: dict[str, int] = {k: 0 for k in ORDER_STATUSES}
+        with self._connect() as conn:
+            rows = conn.execute(
+                "SELECT status, COUNT(*) AS cnt FROM orders GROUP BY status"
+            ).fetchall()
+            for row in rows:
+                st = str(row["status"])
+                if st in counts:
+                    counts[st] = int(row["cnt"])
+
+            counts["active"] = sum(counts[s] for s in ACTIVE_STATUSES)
+            counts["all"] = sum(counts[s] for s in ORDER_STATUSES)
+
+            today_row = conn.execute(
+                """
+                SELECT
+                    COUNT(*) AS total_orders,
+                    SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END) AS completed_orders,
+                    SUM(CASE WHEN status != 'cancelled' THEN total_amount ELSE 0 END) AS revenue
+                FROM orders
+                WHERE created_at LIKE ?
+                """,
+                (today_prefix,),
+            ).fetchone()
+
+        return {
+            "counts": counts,
+            "today": {
+                "date": today_kz_prefix(),
+                "total_orders": int(today_row["total_orders"] or 0),
+                "completed_orders": int(today_row["completed_orders"] or 0),
+                "revenue": int(today_row["revenue"] or 0),
+            },
+        }
+
     async def update_order_status(
         self,
         order_id: int,
         new_status: str,
+        dispatcher_note: str | None = None,
     ) -> tuple[dict[str, Any] | None, str | None]:
         if new_status not in ORDER_STATUSES:
             raise ValueError(f"Белгісіз статус: {new_status}")
         async with self._lock:
-            return await asyncio.to_thread(self._update_order_status_sync, order_id, new_status)
+            return await asyncio.to_thread(
+                self._update_order_status_sync,
+                order_id,
+                new_status,
+                dispatcher_note,
+            )
 
     def _update_order_status_sync(
         self,
         order_id: int,
         new_status: str,
+        dispatcher_note: str | None,
     ) -> tuple[dict[str, Any] | None, str | None]:
         ts = now_kz_iso()
         with self._connect() as conn:
             existing = conn.execute(
-                "SELECT status FROM orders WHERE id = ?",
+                "SELECT status, dispatcher_note FROM orders WHERE id = ?",
                 (order_id,),
             ).fetchone()
             if not existing:
                 return None, None
 
             old_status = str(existing["status"])
-            if old_status != new_status:
+            clean_note = (
+                str(existing["dispatcher_note"] or "")
+                if dispatcher_note is None
+                else dispatcher_note.strip()[:200]
+            )
+
+            if old_status != new_status or clean_note != str(existing["dispatcher_note"] or ""):
                 conn.execute(
-                    "UPDATE orders SET status = ?, updated_at = ? WHERE id = ?",
-                    (new_status, ts, order_id),
+                    """
+                    UPDATE orders
+                    SET status = ?, dispatcher_note = ?, updated_at = ?
+                    WHERE id = ?
+                    """,
+                    (new_status, clean_note, ts, order_id),
                 )
 
             row = conn.execute("SELECT * FROM orders WHERE id = ?", (order_id,)).fetchone()

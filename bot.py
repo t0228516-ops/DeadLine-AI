@@ -1,4 +1,4 @@
-"""SnackHub Aktau Telegram боты (aiogram 3): клиент және әкімші логикасы."""
+"""SnackHub Aktau Telegram боты (aiogram 3): клиент және әкімші/диспетчер логикасы."""
 
 from __future__ import annotations
 
@@ -18,6 +18,7 @@ from aiogram.types import (
     InlineKeyboardMarkup,
     Message,
     MenuButtonWebApp,
+    User,
     WebAppInfo,
 )
 
@@ -38,43 +39,52 @@ def format_tenge(amount: int) -> str:
     return f"{int(amount):,}".replace(",", " ") + " ₸"
 
 
-def build_start_keyboard(webapp_url: str) -> InlineKeyboardMarkup:
+def build_start_keyboard(webapp_url: str, is_admin: bool = False) -> InlineKeyboardMarkup:
     base = webapp_url.rstrip("/")
-    return InlineKeyboardMarkup(
-        inline_keyboard=[
+    rows: list[list[InlineKeyboardButton]] = [
+        [
+            InlineKeyboardButton(
+                text="🥪 Мәзір",
+                web_app=WebAppInfo(url=f"{base}/?section=menu"),
+            ),
+            InlineKeyboardButton(
+                text="🛒 Тапсырыс беру",
+                web_app=WebAppInfo(url=f"{base}/?section=cart"),
+            ),
+        ],
+        [
+            InlineKeyboardButton(
+                text="💰 Бағалар",
+                web_app=WebAppInfo(url=f"{base}/?section=prices"),
+            ),
+            InlineKeyboardButton(
+                text="📍 Мекенжай",
+                web_app=WebAppInfo(url=f"{base}/?section=address"),
+            ),
+        ],
+        [
+            InlineKeyboardButton(
+                text="📞 Байланыс",
+                web_app=WebAppInfo(url=f"{base}/?section=contact"),
+            ),
+        ],
+    ]
+    if is_admin:
+        rows.append(
             [
                 InlineKeyboardButton(
-                    text="🥪 Мәзір",
-                    web_app=WebAppInfo(url=f"{base}/?section=menu"),
+                    text="🎛️ Диспетчер панелі",
+                    web_app=WebAppInfo(url=f"{base}/?section=admin"),
                 ),
-                InlineKeyboardButton(
-                    text="🛒 Тапсырыс беру",
-                    web_app=WebAppInfo(url=f"{base}/?section=cart"),
-                ),
-            ],
-            [
-                InlineKeyboardButton(
-                    text="💰 Бағалар",
-                    web_app=WebAppInfo(url=f"{base}/?section=prices"),
-                ),
-                InlineKeyboardButton(
-                    text="📍 Мекенжай",
-                    web_app=WebAppInfo(url=f"{base}/?section=address"),
-                ),
-            ],
-            [
-                InlineKeyboardButton(
-                    text="📞 Байланыс",
-                    web_app=WebAppInfo(url=f"{base}/?section=contact"),
-                ),
-            ],
-        ]
-    )
+            ]
+        )
+    return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
 def build_admin_order_keyboard(
     order_id: int,
     current_status: str,
+    webapp_url: str = "",
     include_back_to_list: bool = False,
 ) -> InlineKeyboardMarkup:
     buttons: list[InlineKeyboardButton] = []
@@ -92,6 +102,15 @@ def build_admin_order_keyboard(
         [buttons[2], buttons[3]],
         [buttons[4]],
     ]
+    if webapp_url:
+        rows.append(
+            [
+                InlineKeyboardButton(
+                    text="🎛️ Диспетчер панелін ашу",
+                    web_app=WebAppInfo(url=f"{webapp_url.rstrip('/')}/?section=admin"),
+                )
+            ]
+        )
     if include_back_to_list:
         rows.append(
             [
@@ -107,6 +126,7 @@ def build_admin_order_keyboard(
 def build_orders_list_keyboard(
     orders: list[dict[str, Any]],
     mode: str,
+    webapp_url: str = "",
 ) -> InlineKeyboardMarkup:
     rows: list[list[InlineKeyboardButton]] = []
     for order in orders:
@@ -139,6 +159,15 @@ def build_orders_list_keyboard(
             )
         ]
     )
+    if webapp_url:
+        rows.append(
+            [
+                InlineKeyboardButton(
+                    text="🎛️ Диспетчер панелін ашу",
+                    web_app=WebAppInfo(url=f"{webapp_url.rstrip('/')}/?section=admin"),
+                )
+            ]
+        )
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
@@ -153,6 +182,7 @@ def format_admin_order_text(order: dict[str, Any], is_new: bool = False) -> str:
     phone_safe = html.escape(order["phone"])
     address_safe = html.escape(order["address"])
     comment_safe = html.escape(order.get("comment", ""))
+    note_safe = html.escape(order.get("dispatcher_note", ""))
     username = order.get("username", "")
 
     if username:
@@ -183,7 +213,9 @@ def format_admin_order_text(order: dict[str, Any], is_new: bool = False) -> str:
     ]
 
     if comment_safe:
-        lines.append(f"💬 Түсініктеме: {comment_safe}")
+        lines.append(f"💬 Клиент түсініктемесі: {comment_safe}")
+    if note_safe:
+        lines.append(f"📝 Диспетчер ескертпесі: {note_safe}")
 
     lines.extend(
         [
@@ -228,6 +260,24 @@ def format_orders_list_text(orders: list[dict[str, Any]], mode: str) -> str:
     return "\n".join(lines)
 
 
+def format_panel_summary_text(summary: dict[str, Any]) -> str:
+    c = summary["counts"]
+    t = summary["today"]
+    return (
+        f"🎛️ <b>SnackHub Aktau — Диспетчер панелі</b>\n\n"
+        f"📊 <b>Қазіргі кезек:</b>\n"
+        f"• 🆕 Жаңа: <b>{c['new']}</b>\n"
+        f"• ✅ Қабылданды: <b>{c['accepted']}</b>\n"
+        f"• 👨‍🍳 Дайындалуда: <b>{c['preparing']}</b>\n"
+        f"• 🛵 Жеткізілуде: <b>{c['delivering']}</b>\n\n"
+        f"📅 <b>Бүгін ({html.escape(t['date'])}):</b>\n"
+        f"• Барлық тапсырыс: <b>{t['total_orders']}</b>\n"
+        f"• Аяқталды: <b>{t['completed_orders']}</b>\n"
+        f"• Түсім: <b>{format_tenge(t['revenue'])}</b>\n\n"
+        f"Барлық тапсырыстарды ыңғайлы экраннан басқару үшін төмендегі батырманы басыңыз:"
+    )
+
+
 def format_client_new_order_text(order: dict[str, Any]) -> str:
     items_preview = "\n".join(
         f"• {html.escape(item['name'])} × {item['quantity']} — {format_tenge(item['line_total'])}"
@@ -247,11 +297,18 @@ def format_client_new_order_text(order: dict[str, Any]) -> str:
 def format_client_status_update_text(order: dict[str, Any]) -> str:
     meta = ORDER_STATUSES.get(order["status"], {})
     note = meta.get("client_message", "Тапсырысыңыздың статусы жаңартылды.")
+    dispatcher_note = (order.get("dispatcher_note") or "").strip()
+    extra_line = (
+        f"\n💬 <b>Диспетчер хабарламасы:</b> {html.escape(dispatcher_note)}\n"
+        if dispatcher_note
+        else ""
+    )
     return (
         f"🔔 <b>Тапсырыс статусы жаңартылды!</b>\n\n"
         f"🧾 Тапсырыс: <b>#{html.escape(order['order_number'])}</b>\n"
         f"📌 Жаңа статус: <b>{html.escape(status_display(order['status']))}</b>\n"
-        f"💰 Сомасы: <b>{format_tenge(order['total_amount'])}</b>\n\n"
+        f"💰 Сомасы: <b>{format_tenge(order['total_amount'])}</b>\n"
+        f"{extra_line}\n"
         f"{html.escape(note)}"
     )
 
@@ -259,15 +316,24 @@ def format_client_status_update_text(order: dict[str, Any]) -> str:
 class OrderNotifier:
     """Жаңа тапсырыстар мен статус өзгерістерін Telegram арқылы жібереді."""
 
-    def __init__(self, bot: Bot, config: Config) -> None:
+    def __init__(self, bot: Bot, config: Config, db: Database) -> None:
         self.bot = bot
         self.config = config
+        self.db = db
 
     async def notify_new_order(self, order: dict[str, Any]) -> None:
         admin_text = format_admin_order_text(order, is_new=True)
-        admin_kb = build_admin_order_keyboard(order["id"], order["status"])
+        admin_kb = build_admin_order_keyboard(
+            order["id"],
+            order["status"],
+            webapp_url=self.config.webapp_url,
+        )
 
-        for admin_id in self.config.admin_ids:
+        target_admin_ids = await self.db.get_known_admin_chat_ids(
+            self.config.admin_ids,
+            self.config.admin_usernames,
+        )
+        for admin_id in target_admin_ids:
             try:
                 await self.bot.send_message(
                     chat_id=admin_id,
@@ -306,7 +372,21 @@ class OrderNotifier:
             return False
 
 
-async def setup_bot_commands(bot: Bot, config: Config) -> None:
+async def _set_admin_chat_commands(bot: Bot, chat_id: int) -> None:
+    try:
+        await bot.set_my_commands(
+            commands=[
+                BotCommand(command="start", description="Басты мәзір мен Mini App"),
+                BotCommand(command="panel", description="🎛️ Диспетчер панелі"),
+                BotCommand(command="orders", description="📋 Соңғы тапсырыстар (Әкімші)"),
+            ],
+            scope=BotCommandScopeChat(chat_id=chat_id),
+        )
+    except Exception as exc:
+        logger.debug("Әкімші (%s) командаларын орнату: %s", chat_id, exc)
+
+
+async def setup_bot_commands(bot: Bot, config: Config, db: Database) -> None:
     """Бот командаларын және WebApp мәзір батырмасын баптайды."""
     await bot.set_my_commands(
         commands=[
@@ -315,17 +395,12 @@ async def setup_bot_commands(bot: Bot, config: Config) -> None:
         scope=BotCommandScopeDefault(),
     )
 
-    for admin_id in config.admin_ids:
-        try:
-            await bot.set_my_commands(
-                commands=[
-                    BotCommand(command="start", description="Басты мәзір мен Mini App"),
-                    BotCommand(command="orders", description="Соңғы тапсырыстар (Әкімші)"),
-                ],
-                scope=BotCommandScopeChat(chat_id=admin_id),
-            )
-        except Exception as exc:
-            logger.warning("Әкімші (%s) командаларын орнату мүмкін болмады: %s", admin_id, exc)
+    known_admins = await db.get_known_admin_chat_ids(
+        config.admin_ids,
+        config.admin_usernames,
+    )
+    for admin_id in known_admins:
+        await _set_admin_chat_commands(bot, admin_id)
 
     try:
         await bot.set_chat_menu_button(
@@ -346,42 +421,96 @@ def create_bot_router(
 ) -> Router:
     router = Router(name="snackhub_router")
 
-    def is_admin(user_id: int | None) -> bool:
-        return user_id is not None and user_id in config.admin_ids
+    def is_admin_user(user: User | None) -> bool:
+        if not user:
+            return False
+        return config.is_admin(user.id, user.username)
+
+    async def remember_admin(user: User, bot: Bot) -> None:
+        full_name = " ".join(filter(None, [user.first_name, user.last_name])).strip()
+        await db.register_admin_chat(user.id, user.username or "", full_name)
+        await _set_admin_chat_commands(bot, user.id)
 
     @router.message(CommandStart())
     async def cmd_start(message: Message) -> None:
+        admin_flag = is_admin_user(message.from_user)
+        if admin_flag and message.from_user and message.bot:
+            await remember_admin(message.from_user, message.bot)
+
         await message.answer(
             text=START_TEXT,
-            reply_markup=build_start_keyboard(config.webapp_url),
+            reply_markup=build_start_keyboard(config.webapp_url, is_admin=admin_flag),
         )
+
+    @router.message(Command("panel"))
+    async def cmd_panel(message: Message) -> None:
+        if not is_admin_user(message.from_user):
+            await message.answer(
+                "⛔ Кешіріңіз, диспетчер панелі тек SnackHub Aktau әкімшілеріне ғана ашық."
+            )
+            return
+
+        if message.from_user and message.bot:
+            await remember_admin(message.from_user, message.bot)
+
+        summary = await db.get_dispatcher_summary()
+        kb = InlineKeyboardMarkup(
+            inline_keyboard=[
+                [
+                    InlineKeyboardButton(
+                        text="🎛️ Диспетчер панелін ашу",
+                        web_app=WebAppInfo(url=f"{config.webapp_url.rstrip('/')}/?section=admin"),
+                    )
+                ],
+                [
+                    InlineKeyboardButton(
+                        text="🔥 Белсенді тапсырыстар (чатта)",
+                        callback_data="orders_list:active",
+                    )
+                ],
+            ]
+        )
+        await message.answer(text=format_panel_summary_text(summary), reply_markup=kb)
 
     @router.message(Command("orders"))
     async def cmd_orders(message: Message) -> None:
-        user_id = message.from_user.id if message.from_user else None
-        if not is_admin(user_id):
+        if not is_admin_user(message.from_user):
             await message.answer(
                 "⛔ Кешіріңіз, /orders командасы тек SnackHub Aktau әкімшісіне ғана қолжетімді."
             )
             return
 
+        if message.from_user and message.bot:
+            await remember_admin(message.from_user, message.bot)
+
         orders = await db.get_recent_orders(limit=10, active_only=False)
         await message.answer(
             text=format_orders_list_text(orders, mode="all"),
-            reply_markup=build_orders_list_keyboard(orders, mode="all"),
+            reply_markup=build_orders_list_keyboard(
+                orders,
+                mode="all",
+                webapp_url=config.webapp_url,
+            ),
         )
 
     @router.callback_query(F.data.startswith("orders_list:"))
     async def cb_orders_list(callback: CallbackQuery) -> None:
-        if not is_admin(callback.from_user.id):
+        if not is_admin_user(callback.from_user):
             await callback.answer("⛔ Бұл бөлім тек әкімшіге ашық.", show_alert=True)
             return
+
+        if callback.bot:
+            await remember_admin(callback.from_user, callback.bot)
 
         mode = callback.data.split(":", 1)[1] if callback.data else "all"
         active_only = mode == "active"
         orders = await db.get_recent_orders(limit=10, active_only=active_only)
         text = format_orders_list_text(orders, mode="active" if active_only else "all")
-        kb = build_orders_list_keyboard(orders, mode="active" if active_only else "all")
+        kb = build_orders_list_keyboard(
+            orders,
+            mode="active" if active_only else "all",
+            webapp_url=config.webapp_url,
+        )
 
         if callback.message:
             try:
@@ -392,7 +521,7 @@ def create_bot_router(
 
     @router.callback_query(F.data.startswith("order_view:"))
     async def cb_order_view(callback: CallbackQuery) -> None:
-        if not is_admin(callback.from_user.id):
+        if not is_admin_user(callback.from_user):
             await callback.answer("⛔ Бұл бөлім тек әкімшіге ашық.", show_alert=True)
             return
 
@@ -413,6 +542,7 @@ def create_bot_router(
                     reply_markup=build_admin_order_keyboard(
                         order["id"],
                         order["status"],
+                        webapp_url=config.webapp_url,
                         include_back_to_list=True,
                     ),
                 )
@@ -422,12 +552,15 @@ def create_bot_router(
 
     @router.callback_query(F.data.startswith("status:"))
     async def cb_change_status(callback: CallbackQuery) -> None:
-        if not is_admin(callback.from_user.id):
+        if not is_admin_user(callback.from_user):
             await callback.answer(
                 "⛔ Статусты тек әкімші ғана өзгерте алады.",
                 show_alert=True,
             )
             return
+
+        if callback.bot:
+            await remember_admin(callback.from_user, callback.bot)
 
         parts = (callback.data or "").split(":")
         if len(parts) != 3 or not parts[1].isdigit():
@@ -465,6 +598,7 @@ def create_bot_router(
                     reply_markup=build_admin_order_keyboard(
                         order["id"],
                         order["status"],
+                        webapp_url=config.webapp_url,
                         include_back_to_list=has_back_button,
                     ),
                 )
