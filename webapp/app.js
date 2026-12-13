@@ -613,8 +613,8 @@
     if (status === "cancelled") return "";
     const steps = [
       { key: "accepted", label: "Қабылданды" },
-      { key: "preparing", label: "Дайындалуда" },
-      { key: "delivering", label: "Жеткізілуде" },
+      { key: "preparing", label: "Дайындалу" },
+      { key: "delivering", label: "Жеткізілу" },
       { key: "completed", label: "Аяқталды" },
     ];
     const rankMap = { new: 0, accepted: 1, preparing: 2, delivering: 3, completed: 4 };
@@ -1230,6 +1230,7 @@
       if (resp.ok && data.ok && data.is_admin) {
         state.isAdmin = true;
         document.getElementById("btn-top-admin").classList.remove("hidden");
+        document.getElementById("btn-top-orders").classList.add("hidden");
         loadAdminOrders(true);
       }
     } catch (_) {}
