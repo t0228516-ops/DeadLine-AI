@@ -171,7 +171,7 @@ class WebAppApiTests(AioHTTPTestCase):
         body = await resp.json()
         self.assertTrue(body["ok"])
 
-        for asset in ("/", "/styles.css", "/app.js", "/images/club-chicken.svg"):
+        for asset in ("/", "/styles.css", "/app.js", "/images/club-chicken.jpg"):
             r = await self.client.get(asset)
             self.assertEqual(r.status, 200, f"Asset failed: {asset}")
 

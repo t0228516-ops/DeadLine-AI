@@ -57,7 +57,7 @@
       "price": 1850,
       "weight": "260 г",
       "badge": "Хит",
-      "image": "/images/club-chicken.svg",
+      "image": "/images/club-chicken.jpg",
       "available": true
     },
     {
@@ -68,7 +68,7 @@
       "price": 2250,
       "weight": "280 г",
       "badge": "Шеф таңдауы",
-      "image": "/images/smoked-beef.svg",
+      "image": "/images/smoked-beef.jpg",
       "available": true
     },
     {
@@ -79,7 +79,7 @@
       "price": 2100,
       "weight": "250 г",
       "badge": "Жеңіл",
-      "image": "/images/tuna-caspian.svg",
+      "image": "/images/tuna-caspian.jpg",
       "available": true
     },
     {
@@ -90,7 +90,7 @@
       "price": 2650,
       "weight": "240 г",
       "badge": "Жаңа",
-      "image": "/images/salmon-avocado.svg",
+      "image": "/images/salmon-avocado.jpg",
       "available": true
     },
     {
@@ -101,7 +101,7 @@
       "price": 1950,
       "weight": "270 г",
       "badge": "Ыстық",
-      "image": "/images/panini-caesar.svg",
+      "image": "/images/panini-caesar.jpg",
       "available": true
     },
     {
@@ -112,7 +112,7 @@
       "price": 1550,
       "weight": "220 г",
       "badge": "",
-      "image": "/images/cheese-melt-toast.svg",
+      "image": "/images/cheese-melt-toast.jpg",
       "available": true
     },
     {
@@ -123,7 +123,7 @@
       "price": 2050,
       "weight": "275 г",
       "badge": "Ащы 🌶️",
-      "image": "/images/spicy-chicken-panini.svg",
+      "image": "/images/spicy-chicken-panini.jpg",
       "available": true
     },
     {
@@ -134,7 +134,7 @@
       "price": 950,
       "weight": "160 г",
       "badge": "",
-      "image": "/images/crispy-fries.svg",
+      "image": "/images/crispy-fries.jpg",
       "available": true
     },
     {
@@ -145,7 +145,7 @@
       "price": 1450,
       "weight": "190 г",
       "badge": "Хит",
-      "image": "/images/chicken-nuggets.svg",
+      "image": "/images/chicken-nuggets.jpg",
       "available": true
     },
     {
@@ -156,7 +156,7 @@
       "price": 900,
       "weight": "400 мл",
       "badge": "Салқын",
-      "image": "/images/berry-lemonade.svg",
+      "image": "/images/berry-lemonade.jpg",
       "available": true
     },
     {
@@ -167,7 +167,7 @@
       "price": 1150,
       "weight": "350 мл",
       "badge": "",
-      "image": "/images/iced-latte.svg",
+      "image": "/images/iced-latte.jpg",
       "available": true
     },
     {
@@ -178,7 +178,7 @@
       "price": 3250,
       "weight": "1 жиынтық",
       "badge": "-15% Тиімді",
-      "image": "/images/aktau-combo.svg",
+      "image": "/images/aktau-combo.jpg",
       "available": true
     }
   ]
