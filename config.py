@@ -75,14 +75,7 @@ def load_config(env_path: Path | None = None) -> Config:
     target_env = env_path or (BASE_DIR / ".env")
     _load_dotenv_file(target_env)
 
-    bot_token = (
-        os.getenv("BOT_TOKEN", "").strip()
-        or os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
-    )
-    if not bot_token:
-        raise ValueError(
-            "BOT_TOKEN (немесе TELEGRAM_BOT_TOKEN) көрсетілмеген."
-        )
+    bot_token = os.getenv("BOT_TOKEN", "").strip()
 
     admin_raw = (
         os.getenv("ADMIN_ID", "").strip()

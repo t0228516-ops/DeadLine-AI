@@ -45,6 +45,8 @@ def validate_telegram_init_data(
     Telegram WebApp initData жолын ресми HMAC-SHA256 алгоритмімен тексереді.
     https://core.telegram.org/bots/webapps#validating-data-received-via-the-mini-app
     """
+    if not bot_token or not isinstance(bot_token, str):
+        raise AuthError("Серверде BOT_TOKEN бапталмаған.")
     if not init_data or not isinstance(init_data, str):
         raise AuthError("Telegram аутентификация деректері жіберілмеді. Mini App-ты Telegram ішінен ашыңыз.")
 
