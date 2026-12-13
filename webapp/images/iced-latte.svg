@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FFF3E0"/>
+      <stop offset="100%" stop-color="#F5DEC4"/>
+    </linearGradient>
+    <filter id="shadow" x="-15%" y="-15%" width="130%" height="140%">
+      <feDropShadow dx="0" dy="10" stdDeviation="10" flood-color="#5a1808" flood-opacity="0.22"/>
+    </filter>
+  </defs>
+  <rect width="640" height="360" fill="url(#bg)"/>
+  <circle cx="560" cy="60" r="95" fill="#ffffff" fill-opacity="0.16"/>
+  <circle cx="70" cy="310" r="110" fill="#ffc400" fill-opacity="0.18"/>
+  <ellipse cx="320" cy="278" rx="185" ry="26" fill="#7a2710" fill-opacity="0.14"/>
+  <g filter="url(#shadow)">
+    
+  <!-- Caramel Iced Latte -->
+  <line x1="342" y1="52" x2="324" y2="128" stroke="#5D4037" stroke-width="10" stroke-linecap="round"/>
+  <path d="M258,116 C258,84 382,84 382,116 Z" fill="#FFFFFF" fill-opacity="0.78" stroke="#C8A27A" stroke-width="4"/>
+  <polygon points="258,116 382,116 362,272 278,272" fill="#FFF7EB" stroke="#B6804A" stroke-width="5" stroke-linejoin="round"/>
+  <polygon points="268,158 372,158 358,266 282,266" fill="#C68642"/>
+  <path d="M266,158 Q300,180 324,162 T374,162 L370,192 Q325,212 270,188 Z" fill="#8D5524" fill-opacity="0.75"/>
+  <rect x="292" y="138" width="24" height="24" rx="5" fill="#FFFFFF" fill-opacity="0.75" transform="rotate(10 304 150)"/>
+  <rect x="328" y="144" width="24" height="24" rx="5" fill="#FFFFFF" fill-opacity="0.75" transform="rotate(-14 340 156)"/>
+
+  </g>
+  <text x="28" y="330" font-family="Arial, sans-serif" font-size="16" font-weight="700" fill="#7a2710" fill-opacity="0.55">SnackHub Aktau • Карамель</text>
+</svg>

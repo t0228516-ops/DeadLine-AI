@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="kk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>SnackHub Aktau — Сэндвич дәмханасы</title>
+  <meta name="theme-color" content="#D61F26" />
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Жоғарғы тақырып -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">🥪</div>
+        <div class="brand-text">
+          <h1 id="cafe-name">SnackHub Aktau</h1>
+          <p id="cafe-subtitle">Ақтау • Балғын сэндвичтер</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <button type="button" class="icon-pill" id="btn-top-orders" aria-label="Менің тапсырыстарым">
+          <span>📦</span>
+          <span class="icon-pill-label">Тапсырыстарым</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Telegram-нан тыс ашылғандағы ескерту -->
+    <div id="tg-warning" class="tg-warning hidden" role="alert">
+      ⚠️ Тапсырыс беру және «Менің тапсырыстарым» бөлімін көру үшін бұл бетті Telegram боты ішінен ашыңыз.
+    </div>
+
+    <!-- Негізгі мазмұн -->
+    <main class="main-content">
+      <!-- 1. МӘЗІР БӨЛІМІ -->
+      <section id="section-menu" class="page-section active" aria-label="Мәзір">
+        <div class="hero-card">
+          <div class="hero-badge">🔥 Ақтауда жылдам жеткізу</div>
+          <h2 class="hero-title">Ыстық әрі балғын сэндвичтер!</h2>
+          <p class="hero-desc" id="hero-delivery-text">
+            5 000 ₸ бастап тегін жеткізу • 25–40 минут ішінде
+          </p>
+        </div>
+
+        <div class="search-box">
+          <span class="search-icon" aria-hidden="true">🔍</span>
+          <input
+            type="search"
+            id="menu-search"
+            class="search-input"
+            placeholder="Тағам немесе құрамы бойынша іздеу..."
+            autocomplete="off"
+          />
+          <button type="button" id="search-clear" class="search-clear hidden" aria-label="Тазарту">✕</button>
+        </div>
+
+        <div id="category-tabs" class="category-tabs" role="tablist" aria-label="Санаттар"></div>
+
+        <div id="menu-grid" class="menu-grid">
+          <div class="loading-box">Мәзір жүктелуде...</div>
+        </div>
+      </section>
+
+      <!-- 2. БАҒАЛАР БӨЛІМІ -->
+      <section id="section-prices" class="page-section" aria-label="Бағалар">
+        <div class="section-header">
+          <h2>💰 Бағалар тізімі</h2>
+          <p>Барлық бағалар теңгемен (₸) көрсетілген</p>
+        </div>
+
+        <div id="delivery-rules-card" class="info-banner"></div>
+        <div id="prices-list" class="prices-list"></div>
+      </section>
+
+      <!-- 3. СЕБЕТ ЖӘНЕ РӘСІМДЕУ БӨЛІМІ -->
+      <section id="section-cart" class="page-section" aria-label="Себет және тапсырыс беру">
+        <div class="section-header row-between">
+          <div>
+            <h2>🛒 Себет</h2>
+            <p>Таңдалған тағамдар және жеткізу деректері</p>
+          </div>
+          <button type="button" id="btn-clear-cart" class="text-danger-btn hidden">Тазарту</button>
+        </div>
+
+        <!-- Бос себет -->
+        <div id="cart-empty" class="empty-state">
+          <div class="empty-icon">🥪</div>
+          <h3>Себетіңіз әзірге бос</h3>
+          <p>Мәзірден сүйікті сэндвичтеріңізді таңдап, себетке қосыңыз.</p>
+          <button type="button" class="btn btn-primary" data-goto="menu">Мәзірге өту</button>
+        </div>
+
+        <!-- Себет мазмұны -->
+        <div id="cart-filled" class="hidden">
+          <div id="free-delivery-progress" class="delivery-progress-card"></div>
+
+          <div id="cart-items" class="cart-items"></div>
+
+          <div class="summary-card">
+            <div class="summary-row">
+              <span>Тағамдар сомасы</span>
+              <strong id="summary-subtotal">0 ₸</strong>
+            </div>
+            <div class="summary-row">
+              <span>Жеткізу</span>
+              <strong id="summary-delivery">0 ₸</strong>
+            </div>
+            <div class="summary-divider"></div>
+            <div class="summary-row summary-total">
+              <span>Жалпы сома</span>
+              <strong id="summary-total">0 ₸</strong>
+            </div>
+            <p id="min-order-warning" class="min-order-warning hidden"></p>
+          </div>
+
+          <!-- Тапсырысты рәсімдеу формасы -->
+          <form id="checkout-form" class="checkout-card" novalidate>
+            <h3 class="checkout-title">📝 Тапсырысты рәсімдеу</h3>
+
+            <div class="form-group">
+              <label for="input-name">Аты-жөніңіз <span class="req">*</span></label>
+              <input
+                type="text"
+                id="input-name"
+                name="customer_name"
+                placeholder="Мысалы: Айгерім Сәрсенова"
+                maxlength="80"
+                autocomplete="name"
+                required
+              />
+              <span class="field-error" id="error-name"></span>
+            </div>
+
+            <div class="form-group">
+              <label for="input-phone">Телефон нөмірі <span class="req">*</span></label>
+              <input
+                type="tel"
+                id="input-phone"
+                name="phone"
+                placeholder="+7 (707) 123-45-67"
+                inputmode="tel"
+                maxlength="20"
+                autocomplete="tel"
+                required
+              />
+              <span class="field-error" id="error-phone"></span>
+            </div>
+
+            <div class="form-group">
+              <label for="input-address">Жеткізу мекенжайы <span class="req">*</span></label>
+              <input
+                type="text"
+                id="input-address"
+                name="address"
+                placeholder="Мысалы: 12-шағынаудан, 14-үй, 25-пәтер"
+                maxlength="250"
+                autocomplete="street-address"
+                required
+              />
+              <span class="field-error" id="error-address"></span>
+            </div>
+
+            <div class="form-group">
+              <label for="input-comment">Түсініктеме (міндетті емес)</label>
+              <textarea
+                id="input-comment"
+                name="comment"
+                rows="2"
+                maxlength="300"
+                placeholder="Домофон коды, соус таңдауы немесе қосымша өтініш..."
+              ></textarea>
+              <span class="field-error" id="error-comment"></span>
+            </div>
+
+            <div id="checkout-global-error" class="form-alert hidden" role="alert"></div>
+
+            <button type="submit" id="btn-submit-order" class="btn btn-primary btn-block btn-lg">
+              Тапсырысты растау • <span id="btn-submit-total">0 ₸</span>
+            </button>
+          </form>
+        </div>
+
+        <!-- Тапсырыс сәтті рәсімделді -->
+        <div id="order-success" class="success-card hidden">
+          <div class="success-icon">🎉</div>
+          <h3>Тапсырысыңыз қабылданды!</h3>
+          <p class="success-order-num">Тапсырыс нөмірі: <strong id="success-number">#SH-0001</strong></p>
+          <p class="success-desc">
+            Әкімші тапсырысты алды. Статус өзгерген сайын Telegram ботқа хабарлама келеді.
+          </p>
+          <div id="success-summary" class="success-summary"></div>
+          <div class="success-actions">
+            <button type="button" class="btn btn-primary btn-block" data-goto="orders">
+              📦 Менің тапсырыстарым
+            </button>
+            <button type="button" class="btn btn-secondary btn-block" data-goto="menu">
+              🥪 Мәзірге оралу
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. МЕНІҢ ТАПСЫРЫСТАРЫМ БӨЛІМІ -->
+      <section id="section-orders" class="page-section" aria-label="Менің тапсырыстарым">
+        <div class="section-header row-between">
+          <div>
+            <h2>📦 Менің тапсырыстарым</h2>
+            <p>Тапсырыс статусы нақты уақытта жаңарады</p>
+          </div>
+          <button type="button" id="btn-refresh-orders" class="btn-outline-sm">🔄 Жаңарту</button>
+        </div>
+
+        <div id="orders-container" class="orders-container">
+          <div class="loading-box">Тапсырыстар жүктелуде...</div>
+        </div>
+      </section>
+
+      <!-- 5. МЕКЕНЖАЙ БӨЛІМІ -->
+      <section id="section-address" class="page-section" aria-label="Мекенжай">
+        <div class="subtab-switch">
+          <button type="button" class="subtab-btn active" data-goto="address">📍 Мекенжай</button>
+          <button type="button" class="subtab-btn" data-goto="contact">📞 Байланыс</button>
+        </div>
+
+        <div id="address-card" class="info-card"></div>
+      </section>
+
+      <!-- 6. БАЙЛАНЫС БӨЛІМІ -->
+      <section id="section-contact" class="page-section" aria-label="Байланыс">
+        <div class="subtab-switch">
+          <button type="button" class="subtab-btn" data-goto="address">📍 Мекенжай</button>
+          <button type="button" class="subtab-btn active" data-goto="contact">📞 Байланыс</button>
+        </div>
+
+        <div id="contact-card" class="info-card"></div>
+      </section>
+    </main>
+
+    <!-- Қалқымалы себет жолағы -->
+    <div id="floating-cart-bar" class="floating-cart hidden">
+      <button type="button" id="btn-floating-cart" class="floating-cart-btn">
+        <span class="floating-cart-left">
+          <span class="floating-cart-count" id="floating-cart-count">0</span>
+          <span>Себетке өту</span>
+        </span>
+        <strong id="floating-cart-total">0 ₸</strong>
+      </button>
+    </div>
+
+    <!-- Төменгі навигация -->
+    <nav class="bottom-nav" aria-label="Негізгі навигация">
+      <button type="button" class="nav-item active" data-nav="menu">
+        <span class="nav-icon">🥪</span>
+        <span class="nav-label">Мәзір</span>
+      </button>
+      <button type="button" class="nav-item" data-nav="prices">
+        <span class="nav-icon">💰</span>
+        <span class="nav-label">Бағалар</span>
+      </button>
+      <button type="button" class="nav-item" data-nav="cart">
+        <span class="nav-icon-wrap">
+          <span class="nav-icon">🛒</span>
+          <span id="nav-cart-badge" class="nav-badge hidden">0</span>
+        </span>
+        <span class="nav-label">Себет</span>
+      </button>
+      <button type="button" class="nav-item" data-nav="orders">
+        <span class="nav-icon">📦</span>
+        <span class="nav-label">Тапсырыс</span>
+      </button>
+      <button type="button" class="nav-item" data-nav="address">
+        <span class="nav-icon">📍</span>
+        <span class="nav-label">Байланыс</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Хабарлама (Toast) -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

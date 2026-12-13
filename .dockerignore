@@ -1,0 +1,8 @@
+.env
+.git
+__pycache__
+*.db
+*.db-shm
+*.db-wal
+tests
+start_termux.sh

@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FFE8D6"/>
+      <stop offset="100%" stop-color="#FFD1B8"/>
+    </linearGradient>
+    <filter id="shadow" x="-15%" y="-15%" width="130%" height="140%">
+      <feDropShadow dx="0" dy="10" stdDeviation="10" flood-color="#5a1808" flood-opacity="0.22"/>
+    </filter>
+  </defs>
+  <rect width="640" height="360" fill="url(#bg)"/>
+  <circle cx="560" cy="60" r="95" fill="#ffffff" fill-opacity="0.16"/>
+  <circle cx="70" cy="310" r="110" fill="#ffc400" fill-opacity="0.18"/>
+  <ellipse cx="320" cy="278" rx="185" ry="26" fill="#7a2710" fill-opacity="0.14"/>
+  <g filter="url(#shadow)">
+    
+  <!-- Brioche Smoked Beef -->
+  <rect x="165" y="232" width="310" height="30" rx="14" fill="#C97A32" stroke="#8A4B16" stroke-width="4"/>
+  <path d="M170,228 Q210,210 250,226 T330,226 T410,226 T470,226 L470,236 L170,236 Z" fill="#4CAF50"/>
+  <rect x="172" y="188" width="296" height="38" rx="14" fill="#6D3220" stroke="#4A1E12" stroke-width="4"/>
+  <path d="M180,192 L240,214 L310,192 L390,214 L460,192 L460,180 L180,180 Z" fill="#FFC400"/>
+  <circle cx="235" cy="176" r="14" fill="#9C27B0" fill-opacity="0.75"/>
+  <circle cx="325" cy="174" r="14" fill="#9C27B0" fill-opacity="0.75"/>
+  <circle cx="405" cy="176" r="14" fill="#9C27B0" fill-opacity="0.75"/>
+  <path d="M162,176 C162,100 478,100 478,176 Z" fill="#D9822B" stroke="#8A4B16" stroke-width="5"/>
+  <ellipse cx="260" cy="134" rx="10" ry="5" fill="#FFF3C4" transform="rotate(-18 260 134)"/>
+  <ellipse cx="320" cy="122" rx="10" ry="5" fill="#FFF3C4"/>
+  <ellipse cx="380" cy="136" rx="10" ry="5" fill="#FFF3C4" transform="rotate(18 380 136)"/>
+
+  </g>
+  <text x="28" y="330" font-family="Arial, sans-serif" font-size="16" font-weight="700" fill="#7a2710" fill-opacity="0.55">SnackHub Aktau • Сиыр еті</text>
+</svg>

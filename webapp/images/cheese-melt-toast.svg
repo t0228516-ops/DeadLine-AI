@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FFF7C2"/>
+      <stop offset="100%" stop-color="#FFE08A"/>
+    </linearGradient>
+    <filter id="shadow" x="-15%" y="-15%" width="130%" height="140%">
+      <feDropShadow dx="0" dy="10" stdDeviation="10" flood-color="#5a1808" flood-opacity="0.22"/>
+    </filter>
+  </defs>
+  <rect width="640" height="360" fill="url(#bg)"/>
+  <circle cx="560" cy="60" r="95" fill="#ffffff" fill-opacity="0.16"/>
+  <circle cx="70" cy="310" r="110" fill="#ffc400" fill-opacity="0.18"/>
+  <ellipse cx="320" cy="278" rx="185" ry="26" fill="#7a2710" fill-opacity="0.14"/>
+  <g filter="url(#shadow)">
+    
+  <!-- Four Cheese Melt Toast -->
+  <rect x="180" y="216" width="280" height="34" rx="12" fill="#D5862E" stroke="#8F4F14" stroke-width="4"/>
+  <path d="M180,196 L460,196 L454,224 Q420,248 395,218 Q365,254 335,216 Q295,256 260,218 Q225,248 186,216 Z" fill="#FFC400" stroke="#E09F00" stroke-width="3"/>
+  <rect x="180" y="136" width="280" height="62" rx="16" fill="#E9A347" stroke="#8F4F14" stroke-width="5"/>
+  <rect x="200" y="150" width="240" height="34" rx="8" fill="#F8CE7D"/>
+  <circle cx="245" cy="166" r="5" fill="#4CAF50"/>
+  <circle cx="320" cy="162" r="5" fill="#4CAF50"/>
+  <circle cx="385" cy="168" r="5" fill="#4CAF50"/>
+
+  </g>
+  <text x="28" y="330" font-family="Arial, sans-serif" font-size="16" font-weight="700" fill="#7a2710" fill-opacity="0.55">SnackHub Aktau • Ірімшік тост</text>
+</svg>

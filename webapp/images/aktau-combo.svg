@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FFE5D9"/>
+      <stop offset="100%" stop-color="#FFF1B8"/>
+    </linearGradient>
+    <filter id="shadow" x="-15%" y="-15%" width="130%" height="140%">
+      <feDropShadow dx="0" dy="10" stdDeviation="10" flood-color="#5a1808" flood-opacity="0.22"/>
+    </filter>
+  </defs>
+  <rect width="640" height="360" fill="url(#bg)"/>
+  <circle cx="560" cy="60" r="95" fill="#ffffff" fill-opacity="0.16"/>
+  <circle cx="70" cy="310" r="110" fill="#ffc400" fill-opacity="0.18"/>
+  <ellipse cx="320" cy="278" rx="185" ry="26" fill="#7a2710" fill-opacity="0.14"/>
+  <g filter="url(#shadow)">
+    
+  <!-- SnackHub Combo: Sandwich + Fries + Drink -->
+  <!-- Drink -->
+  <line x1="482" y1="68" x2="466" y2="132" stroke="#D61F26" stroke-width="8" stroke-linecap="round"/>
+  <polygon points="418,122 508,122 494,254 432,254" fill="#FFFFFF" stroke="#D61F26" stroke-width="4"/>
+  <polygon points="424,152 502,152 490,248 436,248" fill="#E53955"/>
+  <!-- Fries -->
+  <rect x="148" y="102" width="16" height="84" rx="5" fill="#FFC400" stroke="#D99B00" stroke-width="2" transform="rotate(-10 156 144)"/>
+  <rect x="172" y="94" width="16" height="92" rx="5" fill="#FFD54F" stroke="#D99B00" stroke-width="2"/>
+  <rect x="196" y="100" width="16" height="86" rx="5" fill="#FFC400" stroke="#D99B00" stroke-width="2" transform="rotate(10 204 143)"/>
+  <polygon points="134,156 228,156 214,254 148,254" fill="#D61F26" stroke="#9B1117" stroke-width="4"/>
+  <!-- Center Sandwich -->
+  <polygon points="212,232 428,232 406,256 234,256" fill="#D98A3C" stroke="#9C571B" stroke-width="4"/>
+  <rect x="228" y="212" width="184" height="22" rx="8" fill="#5CB85C"/>
+  <rect x="232" y="194" width="176" height="20" rx="8" fill="#E53935"/>
+  <polygon points="222,190 418,190 404,204 236,204" fill="#FFC400"/>
+  <polygon points="216,188 320,126 424,188" fill="#E9A252" stroke="#9C571B" stroke-width="5" stroke-linejoin="round"/>
+
+  </g>
+  <text x="28" y="330" font-family="Arial, sans-serif" font-size="16" font-weight="700" fill="#7a2710" fill-opacity="0.55">SnackHub Aktau • Тиімді комбо</text>
+</svg>

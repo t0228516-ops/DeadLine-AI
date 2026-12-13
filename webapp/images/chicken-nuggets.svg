@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FFF1CE"/>
+      <stop offset="100%" stop-color="#FFD6B0"/>
+    </linearGradient>
+    <filter id="shadow" x="-15%" y="-15%" width="130%" height="140%">
+      <feDropShadow dx="0" dy="10" stdDeviation="10" flood-color="#5a1808" flood-opacity="0.22"/>
+    </filter>
+  </defs>
+  <rect width="640" height="360" fill="url(#bg)"/>
+  <circle cx="560" cy="60" r="95" fill="#ffffff" fill-opacity="0.16"/>
+  <circle cx="70" cy="310" r="110" fill="#ffc400" fill-opacity="0.18"/>
+  <ellipse cx="320" cy="278" rx="185" ry="26" fill="#7a2710" fill-opacity="0.14"/>
+  <g filter="url(#shadow)">
+    
+  <!-- Chicken Nuggets + Sauce -->
+  <ellipse cx="245" cy="210" rx="52" ry="34" fill="#E3963E" stroke="#A65E18" stroke-width="4" transform="rotate(-14 245 210)"/>
+  <ellipse cx="345" cy="222" rx="56" ry="36" fill="#EC9F42" stroke="#A65E18" stroke-width="4" transform="rotate(8 345 222)"/>
+  <ellipse cx="295" cy="158" rx="54" ry="34" fill="#F0AA4E" stroke="#A65E18" stroke-width="4" transform="rotate(-6 295 158)"/>
+  <ellipse cx="385" cy="166" rx="48" ry="32" fill="#E3963E" stroke="#A65E18" stroke-width="4" transform="rotate(18 385 166)"/>
+  <ellipse cx="455" cy="236" rx="42" ry="20" fill="#FFFFFF" stroke="#E0C8B0" stroke-width="4"/>
+  <ellipse cx="455" cy="234" rx="32" ry="13" fill="#D61F26"/>
+
+  </g>
+  <text x="28" y="330" font-family="Arial, sans-serif" font-size="16" font-weight="700" fill="#7a2710" fill-opacity="0.55">SnackHub Aktau • 8 дана</text>
+</svg>
